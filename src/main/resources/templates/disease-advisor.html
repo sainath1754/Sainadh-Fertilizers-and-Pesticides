@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- CSRF token for AJAX calls to Spring Boot -->
+    <meta name="_csrf"        th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+
+    <title>🌿 Plant Disease Advisor — Sainadh Fertilizers &amp; Pesticides</title>
+    <meta name="description" content="AI-powered plant disease detection using Vision Transformer. Upload a leaf image to get instant diagnosis and treatment recommendations from ICAR/FAO sources.">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        /* ════════════════════════════════════════════════════════
+           CSS — Dark Forest Green Theme with Glassmorphism
+           ════════════════════════════════════════════════════════ */
+        :root {
+            --bg-deep:        #060e06;
+            --bg-primary:     #0a140a;
+            --bg-secondary:   #0e1f0e;
+            --bg-card:        rgba(255,255,255,0.04);
+            --bg-card-hover:  rgba(255,255,255,0.07);
+            --border:         rgba(76,175,80,0.18);
+            --border-hover:   rgba(76,175,80,0.45);
+            --green-400:      #66bb6a;
+            --green-500:      #4caf50;
+            --green-600:      #43a047;
+            --green-800:      #2e7d32;
+            --green-glow:     rgba(76,175,80,0.20);
+            --text-100:       #f1f8f1;
+            --text-200:       #c8e6c9;
+            --text-400:       #81c784;
+            --text-600:       #558b2f;
+            --text-muted:     #4a6b4a;
+            --yellow:         #ffd54f;
+            --red:            #ef5350;
+            --orange:         #ffa726;
+            --shadow-lg:      0 20px 60px rgba(0,0,0,0.5);
+            --shadow-glow:    0 0 40px rgba(76,175,80,0.12);
+            --radius:         16px;
+            --radius-sm:      10px;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--bg-deep);
+            color: var(--text-100);
+            min-height: 100vh;
+            background-image:
+                radial-gradient(ellipse 60% 50% at 15% 60%, rgba(46,125,50,0.08) 0%, transparent 60%),
+                radial-gradient(ellipse 50% 40% at 85% 20%, rgba(76,175,80,0.06) 0%, transparent 55%);
+        }
+
+        /* ── Navbar (from layout.html fragment) ─────────────────── */
+        .navbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 2rem;
+            height: 64px;
+            background: rgba(6,14,6,0.85);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        /* ── Page layout ─────────────────────────────────────────── */
+        .advisor-page {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 2.5rem 1.5rem 4rem;
+        }
+
+        /* ── Hero ────────────────────────────────────────────────── */
+        .hero {
+            text-align: center;
+            margin-bottom: 2.5rem;
+            animation: fadeInDown 0.6s ease both;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            background: rgba(76,175,80,0.12);
+            border: 1px solid rgba(76,175,80,0.3);
+            border-radius: 100px;
+            padding: 0.35rem 1rem;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--green-400);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 1.2rem;
+        }
+
+        .hero h1 {
+            font-size: clamp(2rem, 5vw, 3rem);
+            font-weight: 800;
+            line-height: 1.15;
+            background: linear-gradient(135deg, #a5d6a7 0%, #66bb6a 40%, #43a047 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.75rem;
+        }
+
+        .hero p {
+            font-size: 1rem;
+            color: var(--text-400);
+            max-width: 540px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+
+        /* ── Card base ───────────────────────────────────────────── */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            backdrop-filter: blur(12px);
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        .card:hover { border-color: var(--border-hover); box-shadow: var(--shadow-glow); }
+
+        /* ── Upload zone ─────────────────────────────────────────── */
+        .upload-card {
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .upload-zone {
+            border: 2px dashed rgba(76,175,80,0.30);
+            border-radius: var(--radius-sm);
+            padding: 3rem 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            position: relative;
+            background: rgba(76,175,80,0.02);
+        }
+        .upload-zone:hover,
+        .upload-zone.drag-over {
+            border-color: var(--green-500);
+            background: var(--green-glow);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(76,175,80,0.15);
+        }
+        .upload-zone input[type="file"] {
+            position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+        }
+
+        .upload-icon {
+            font-size: 3.5rem;
+            display: block;
+            margin-bottom: 1rem;
+            animation: float 3s ease-in-out infinite;
+        }
+        .upload-zone h3 { font-size: 1.1rem; font-weight: 600; color: var(--text-200); margin-bottom: 0.4rem; }
+        .upload-zone p  { font-size: 0.875rem; color: var(--text-muted); }
+        .upload-hint    { font-size: 0.75rem; color: var(--text-muted); margin-top: 0.8rem; }
+
+        /* ── Image preview ───────────────────────────────────────── */
+        #preview-section {
+            display: none;
+            margin-top: 1.5rem;
+            animation: fadeIn 0.4s ease;
+        }
+        .preview-wrap {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+            padding: 1.25rem;
+            background: rgba(76,175,80,0.05);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+        }
+        #preview-img {
+            width: 100px;
+            height: 100px;
+            object-fit: cover;
+            border-radius: 10px;
+            border: 2px solid var(--border-hover);
+        }
+        .preview-info { flex: 1; }
+        .preview-info .file-name { font-weight: 600; color: var(--text-200); font-size: 0.9rem; }
+        .preview-info .file-size { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem; }
+        .btn-remove {
+            background: rgba(239,83,80,0.1);
+            border: 1px solid rgba(239,83,80,0.3);
+            color: var(--red);
+            border-radius: 8px;
+            padding: 0.4rem 0.8rem;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-remove:hover { background: rgba(239,83,80,0.2); }
+
+        /* ── Action button ───────────────────────────────────────── */
+        .btn-diagnose {
+            width: 100%;
+            margin-top: 1.5rem;
+            padding: 1rem;
+            font-size: 1rem;
+            font-weight: 700;
+            border: none;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            background: linear-gradient(135deg, var(--green-500), var(--green-800));
+            color: #fff;
+            letter-spacing: 0.04em;
+            transition: all 0.25s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .btn-diagnose::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.1), transparent);
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .btn-diagnose:hover:not(:disabled)::after { opacity: 1; }
+        .btn-diagnose:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(76,175,80,0.4); }
+        .btn-diagnose:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        /* ── Loading ─────────────────────────────────────────────── */
+        #loading-section {
+            display: none;
+            text-align: center;
+            padding: 3rem 2rem;
+        }
+        .loading-card { animation: fadeIn 0.4s ease; }
+
+        .leaf-spinner {
+            display: inline-block;
+            font-size: 3rem;
+            animation: spin-pulse 1.2s ease-in-out infinite;
+            margin-bottom: 1.25rem;
+        }
+        .loading-title { font-size: 1.2rem; font-weight: 700; color: var(--text-200); margin-bottom: 0.5rem; }
+        .loading-steps { list-style: none; }
+        .loading-steps li {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            padding: 0.3rem 0;
+            transition: color 0.4s;
+        }
+        .loading-steps li.active { color: var(--green-400); font-weight: 600; }
+        .loading-steps li.done   { color: var(--text-400); }
+
+        /* ── Results ─────────────────────────────────────────────── */
+        #results-section {
+            display: none;
+            animation: fadeInUp 0.5s ease;
+        }
+
+        .result-header {
+            padding: 1.75rem 2rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: flex-start;
+            gap: 1.25rem;
+        }
+        .disease-icon { font-size: 2.8rem; flex-shrink: 0; }
+        .disease-info .crop-tag {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: var(--green-400);
+            background: rgba(76,175,80,0.12);
+            border: 1px solid rgba(76,175,80,0.25);
+            border-radius: 100px;
+            padding: 0.2rem 0.75rem;
+            display: inline-block;
+            margin-bottom: 0.5rem;
+        }
+        .disease-name {
+            font-size: clamp(1.3rem, 3vw, 1.9rem);
+            font-weight: 800;
+            color: var(--text-100);
+            line-height: 1.2;
+        }
+        .disease-name.healthy { color: var(--green-400); }
+        .disease-name.disease { color: var(--yellow); }
+
+        /* ── Confidence bar ──────────────────────────────────────── */
+        .confidence-section {
+            padding: 1.5rem 2rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .confidence-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.7rem;
+        }
+        .confidence-label span:first-child { font-size: 0.85rem; color: var(--text-400); font-weight: 500; }
+        .confidence-value { font-size: 1.5rem; font-weight: 800; color: var(--text-100); }
+        .confidence-bar-track {
+            height: 10px;
+            border-radius: 100px;
+            background: rgba(255,255,255,0.07);
+            overflow: hidden;
+        }
+        .confidence-bar-fill {
+            height: 100%;
+            border-radius: 100px;
+            width: 0%;
+            transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .confidence-bar-fill.high   { background: linear-gradient(90deg, var(--green-600), var(--green-400)); }
+        .confidence-bar-fill.medium { background: linear-gradient(90deg, #f57c00, var(--orange)); }
+        .confidence-bar-fill.low    { background: linear-gradient(90deg, #c62828, var(--red)); }
+
+        /* ── Treatment ───────────────────────────────────────────── */
+        .treatment-section {
+            padding: 1.5rem 2rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .section-title {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: var(--text-muted);
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .treatment-text {
+            font-size: 0.9rem;
+            line-height: 1.75;
+            color: var(--text-200);
+            white-space: pre-wrap;
+            font-family: inherit;
+            background: rgba(0,0,0,0.2);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 1.25rem;
+            max-height: 320px;
+            overflow-y: auto;
+        }
+        .treatment-text::-webkit-scrollbar { width: 4px; }
+        .treatment-text::-webkit-scrollbar-track { background: transparent; }
+        .treatment-text::-webkit-scrollbar-thumb { background: var(--border-hover); border-radius: 4px; }
+
+        /* ── Sources ─────────────────────────────────────────────── */
+        .sources-section { padding: 1.5rem 2rem; border-bottom: 1px solid var(--border); }
+        .source-badges { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+        .source-badge {
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 0.3rem 0.8rem;
+            border-radius: 100px;
+            background: rgba(76,175,80,0.1);
+            border: 1px solid rgba(76,175,80,0.25);
+            color: var(--green-400);
+        }
+
+        /* ── Top predictions ─────────────────────────────────────── */
+        .predictions-section { padding: 1.5rem 2rem; }
+        .prediction-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.6rem 0;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+        }
+        .prediction-item:last-child { border-bottom: none; }
+        .pred-rank { font-size: 0.75rem; font-weight: 700; color: var(--text-muted); width: 1.5rem; flex-shrink: 0; }
+        .pred-name { flex: 1; font-size: 0.85rem; color: var(--text-200); }
+        .pred-conf { font-size: 0.85rem; font-weight: 700; color: var(--text-400); width: 4rem; text-align: right; flex-shrink: 0; }
+        .pred-bar-track { width: 80px; height: 5px; background: rgba(255,255,255,0.07); border-radius: 100px; flex-shrink: 0; }
+        .pred-bar-fill  { height: 100%; border-radius: 100px; background: var(--green-600); transition: width 0.8s ease; }
+
+        /* ── Error ───────────────────────────────────────────────── */
+        #error-section {
+            display: none;
+            animation: fadeIn 0.4s ease;
+        }
+        .error-card {
+            padding: 2rem;
+            text-align: center;
+            border-color: rgba(239,83,80,0.3);
+        }
+        .error-icon  { font-size: 2.5rem; margin-bottom: 1rem; }
+        .error-title { font-size: 1.1rem; font-weight: 700; color: var(--red); margin-bottom: 0.5rem; }
+        .error-msg   { font-size: 0.875rem; color: var(--text-muted); }
+
+        /* ── Try again ───────────────────────────────────────────── */
+        .btn-try-again {
+            margin-top: 1.5rem;
+            padding: 0.7rem 2rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-hover);
+            background: transparent;
+            color: var(--text-400);
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-try-again:hover { background: var(--bg-card-hover); color: var(--text-100); }
+
+        /* ── Animations ──────────────────────────────────────────── */
+        @keyframes fadeIn      { from { opacity:0 } to { opacity:1 } }
+        @keyframes fadeInDown  { from { opacity:0; transform:translateY(-20px) } to { opacity:1; transform:translateY(0) } }
+        @keyframes fadeInUp    { from { opacity:0; transform:translateY(20px)  } to { opacity:1; transform:translateY(0) } }
+        @keyframes float       { 0%,100% { transform:translateY(0) } 50% { transform:translateY(-8px) } }
+        @keyframes spin-pulse  { 0%,100% { transform:scale(1) rotate(0deg) } 50% { transform:scale(1.15) rotate(20deg) } }
+
+        /* ── Footer styling ──────────────────────────────────────── */
+        .footer { text-align: center; padding: 2rem; color: var(--text-muted); font-size: 0.8rem; border-top: 1px solid var(--border); }
+
+        /* ── Responsive ──────────────────────────────────────────── */
+        @media (max-width: 640px) {
+            .result-header { flex-direction: column; }
+            .preview-wrap  { flex-direction: column; text-align: center; }
+            .pred-bar-track { display: none; }
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- ════ Navbar ════ -->
+<div th:replace="~{fragments/layout :: navbar}"></div>
+
+<!-- ════ Main Page ════ -->
+<main class="advisor-page">
+
+    <!-- Hero -->
+    <div class="hero">
+        <div class="hero-badge">🔬 ViT-B/16 + RAG Pipeline</div>
+        <h1>Plant Disease Advisor</h1>
+        <p>Upload a leaf image and our Vision Transformer will diagnose the disease instantly, then provide evidence-based treatment from ICAR &amp; FAO sources.</p>
+    </div>
+
+    <!-- ── Upload Card ── -->
+    <div class="card upload-card">
+        <div class="upload-zone" id="upload-zone">
+            <input type="file" id="image-input" accept="image/*">
+            <span class="upload-icon">🍃</span>
+            <h3>Drag &amp; drop a leaf image here</h3>
+            <p>or click to browse your files</p>
+            <p class="upload-hint">Supports JPG, PNG, WEBP — up to 10 MB</p>
+        </div>
+
+        <!-- Preview -->
+        <div id="preview-section">
+            <div class="preview-wrap">
+                <img id="preview-img" src="" alt="Leaf preview">
+                <div class="preview-info">
+                    <div class="file-name" id="file-name">—</div>
+                    <div class="file-size" id="file-size">—</div>
+                </div>
+                <button class="btn-remove" id="btn-remove" type="button">✕ Remove</button>
+            </div>
+        </div>
+
+        <button class="btn-diagnose" id="btn-diagnose" disabled>
+            🔍 Diagnose Plant Disease
+        </button>
+    </div>
+
+    <!-- ── Loading ── -->
+    <div id="loading-section">
+        <div class="card loading-card" style="padding:2.5rem 2rem; text-align:center;">
+            <div class="leaf-spinner">🌿</div>
+            <div class="loading-title">AI is analysing your image…</div>
+            <ul class="loading-steps" id="loading-steps">
+                <li id="step-1">📤 Encoding image…</li>
+                <li id="step-2">🧠 Running ViT-B/16 inference…</li>
+                <li id="step-3">📚 Searching knowledge base (FAISS)…</li>
+                <li id="step-4">💊 Generating treatment advice…</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- ── Results ── -->
+    <div id="results-section">
+        <div class="card">
+            <!-- Header: disease + crop -->
+            <div class="result-header">
+                <div class="disease-icon" id="result-icon">🌿</div>
+                <div class="disease-info">
+                    <div class="crop-tag" id="result-crop">—</div>
+                    <div class="disease-name" id="result-disease">—</div>
+                </div>
+            </div>
+
+            <!-- Confidence bar -->
+            <div class="confidence-section">
+                <div class="confidence-label">
+                    <span>Model Confidence</span>
+                    <span class="confidence-value" id="confidence-value">—</span>
+                </div>
+                <div class="confidence-bar-track">
+                    <div class="confidence-bar-fill" id="confidence-bar"></div>
+                </div>
+            </div>
+
+            <!-- Treatment -->
+            <div class="treatment-section">
+                <div class="section-title">💊 Treatment Recommendation</div>
+                <pre class="treatment-text" id="result-treatment">—</pre>
+            </div>
+
+            <!-- Sources -->
+            <div class="sources-section">
+                <div class="section-title">📖 Knowledge Sources</div>
+                <div class="source-badges" id="source-badges"></div>
+            </div>
+
+            <!-- Top 5 predictions -->
+            <div class="predictions-section">
+                <div class="section-title">📊 Top Predictions</div>
+                <div id="predictions-list"></div>
+            </div>
+        </div>
+
+        <button class="btn-try-again" id="btn-try-again">↩ Analyse Another Image</button>
+    </div>
+
+    <!-- ── Error ── -->
+    <div id="error-section">
+        <div class="card error-card">
+            <div class="error-icon">⚠️</div>
+            <div class="error-title">Diagnosis Failed</div>
+            <div class="error-msg" id="error-msg">—</div>
+        </div>
+        <button class="btn-try-again" id="btn-retry">↩ Try Again</button>
+    </div>
+
+</main>
+
+<!-- ════ Footer ════ -->
+<div th:replace="~{fragments/layout :: footer}"></div>
+
+
+<script>
+/* ════════════════════════════════════════════════════════
+   disease-advisor.js — Upload, encode, call API, display results
+   ════════════════════════════════════════════════════════ */
+
+// ── CSRF (required for Spring Security POST) ──────────────
+const CSRF_TOKEN  = document.querySelector('meta[name="_csrf"]').content;
+const CSRF_HEADER = document.querySelector('meta[name="_csrf_header"]').content;
+
+// ── DOM refs ──────────────────────────────────────────────
+const uploadZone      = document.getElementById('upload-zone');
+const imageInput      = document.getElementById('image-input');
+const previewSection  = document.getElementById('preview-section');
+const previewImg      = document.getElementById('preview-img');
+const fileNameEl      = document.getElementById('file-name');
+const fileSizeEl      = document.getElementById('file-size');
+const btnRemove       = document.getElementById('btn-remove');
+const btnDiagnose     = document.getElementById('btn-diagnose');
+const loadingSection  = document.getElementById('loading-section');
+const resultsSection  = document.getElementById('results-section');
+const errorSection    = document.getElementById('error-section');
+const errorMsgEl      = document.getElementById('error-msg');
+
+let selectedBase64 = null;
+
+// ── Drag & Drop ───────────────────────────────────────────
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', ()  => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) loadFile(file);
+});
+
+imageInput.addEventListener('change', () => {
+    if (imageInput.files[0]) loadFile(imageInput.files[0]);
+});
+
+function loadFile(file) {
+    if (file.size > 10 * 1024 * 1024) {
+        showError('Image too large. Please upload an image smaller than 10 MB.');
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = e => {
+        selectedBase64 = e.target.result;           // includes "data:image/...;base64,"
+        previewImg.src = selectedBase64;
+        fileNameEl.textContent = file.name;
+        fileSizeEl.textContent = (file.size / 1024).toFixed(1) + ' KB';
+        previewSection.style.display = 'block';
+        btnDiagnose.disabled = false;
+        // Hide previous results/errors
+        resultsSection.style.display = 'none';
+        errorSection.style.display   = 'none';
+    };
+    reader.readAsDataURL(file);
+}
+
+// ── Remove image ──────────────────────────────────────────
+btnRemove.addEventListener('click', resetUpload);
+document.getElementById('btn-try-again').addEventListener('click', resetUpload);
+document.getElementById('btn-retry').addEventListener('click', resetUpload);
+
+function resetUpload() {
+    selectedBase64 = null;
+    imageInput.value = '';
+    previewSection.style.display  = 'none';
+    loadingSection.style.display  = 'none';
+    resultsSection.style.display  = 'none';
+    errorSection.style.display    = 'none';
+    btnDiagnose.disabled = true;
+}
+
+// ── Animate loading steps ─────────────────────────────────
+function animateSteps() {
+    const steps = ['step-1','step-2','step-3','step-4'];
+    let i = 0;
+    const interval = setInterval(() => {
+        if (i > 0) document.getElementById(steps[i-1]).classList.replace('active','done');
+        if (i < steps.length) {
+            document.getElementById(steps[i]).classList.add('active');
+            i++;
+        } else {
+            clearInterval(interval);
+        }
+    }, 800);
+    return interval;
+}
+
+function resetSteps() {
+    ['step-1','step-2','step-3','step-4'].forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.remove('active','done');
+    });
+}
+
+// ── Diagnose ──────────────────────────────────────────────
+btnDiagnose.addEventListener('click', async () => {
+    if (!selectedBase64) return;
+
+    // Show loading
+    loadingSection.style.display  = 'block';
+    resultsSection.style.display  = 'none';
+    errorSection.style.display    = 'none';
+    btnDiagnose.disabled = true;
+    resetSteps();
+    const stepTimer = animateSteps();
+
+    try {
+        const response = await fetch('/disease-advisor/api/diagnose', {
+            method : 'POST',
+            headers: {
+                'Content-Type'  : 'application/json',
+                [CSRF_HEADER]   : CSRF_TOKEN,
+            },
+            body: JSON.stringify({ image_base64: selectedBase64 }),
+        });
+
+        clearInterval(stepTimer);
+        loadingSection.style.display = 'none';
+
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error(err.message || `HTTP ${response.status}`);
+        }
+
+        const data = await response.json();
+
+        if (data.status === 'error' || !data.disease) {
+            throw new Error(data.message || 'AI service returned an error.');
+        }
+
+        renderResults(data);
+
+    } catch (err) {
+        clearInterval(stepTimer);
+        loadingSection.style.display = 'none';
+        showError(err.message || 'Something went wrong. Please try again.');
+        btnDiagnose.disabled = false;
+    }
+});
+
+// ── Render results ────────────────────────────────────────
+function renderResults(data) {
+    const isHealthy = (data.disease || '').toLowerCase().includes('healthy');
+    const pct       = Math.round((data.confidence || 0) * 100);
+
+    // Icon & disease name
+    document.getElementById('result-icon').textContent    = isHealthy ? '✅' : '🦠';
+    document.getElementById('result-crop').textContent    = data.crop || 'Unknown Crop';
+    const diseaseEl = document.getElementById('result-disease');
+    diseaseEl.textContent  = data.disease || 'Unknown';
+    diseaseEl.className    = 'disease-name ' + (isHealthy ? 'healthy' : 'disease');
+
+    // Confidence bar
+    document.getElementById('confidence-value').textContent = pct + '%';
+    const bar = document.getElementById('confidence-bar');
+    bar.className = 'confidence-bar-fill ' + (pct >= 75 ? 'high' : pct >= 50 ? 'medium' : 'low');
+    // Animate after a tiny delay so transition fires
+    requestAnimationFrame(() => { setTimeout(() => { bar.style.width = pct + '%'; }, 50); });
+
+    // Treatment
+    document.getElementById('result-treatment').textContent =
+        data.treatment || 'No treatment information available.';
+
+    // Sources
+    const sourcesEl = document.getElementById('source-badges');
+    sourcesEl.innerHTML = '';
+    const sources = data.sources && data.sources.length ? data.sources : ['ICAR/FAO Knowledge Base'];
+    sources.forEach(src => {
+        const badge = document.createElement('span');
+        badge.className   = 'source-badge';
+        badge.textContent = src;
+        sourcesEl.appendChild(badge);
+    });
+
+    // Top predictions
+    const predsEl = document.getElementById('predictions-list');
+    predsEl.innerHTML = '';
+    const preds = data.topPredictions || data.top_predictions || [];
+    preds.slice(0,5).forEach((p, i) => {
+        const name  = (p.className || p.class || '').replace(/___/g,' ').replace(/_/g,' ');
+        const conf  = (p.confidence || 0).toFixed(1);
+        const width = Math.min(100, parseFloat(conf));
+        predsEl.innerHTML += `
+            <div class="prediction-item">
+                <span class="pred-rank">#${i+1}</span>
+                <span class="pred-name">${name}</span>
+                <div class="pred-bar-track"><div class="pred-bar-fill" style="width:${width}%"></div></div>
+                <span class="pred-conf">${conf}%</span>
+            </div>`;
+    });
+
+    resultsSection.style.display = 'block';
+    resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    btnDiagnose.disabled = false;
+}
+
+// ── Show error ────────────────────────────────────────────
+function showError(msg) {
+    errorMsgEl.textContent       = msg;
+    errorSection.style.display   = 'block';
+    errorSection.scrollIntoView({ behavior: 'smooth' });
+}
+</script>
+
+</body>
+</html>
