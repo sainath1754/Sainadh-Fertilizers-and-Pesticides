@@ -7,9 +7,111 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>Cart — Sainadh Fertilizers &amp; Pesticides</title>
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Inter:wght@400;600&display=swap"
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Inter:wght@400;500;600;700&display=swap"
           rel="stylesheet"/>
     <link rel="stylesheet" th:href="@{/css/style.css}"/>
+    <style>
+        .checkout-section {
+            margin-top: 2rem;
+            padding: 2rem;
+            background: #ffffff;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(39, 174, 118, 0.2);
+            animation: fadeInUp 0.4s ease;
+        }
+        .checkout-title {
+            font-family: var(--font-head);
+            font-size: 1.4rem;
+            color: var(--green-dark);
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .checkout-subtitle {
+            font-size: 0.88rem;
+            color: var(--text-muted);
+            margin-bottom: 1.5rem;
+        }
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1.25rem;
+        }
+        .form-group-full {
+            grid-column: 1 / -1;
+        }
+        .form-label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-dark);
+            margin-bottom: 0.4rem;
+        }
+        .form-input {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1.5px solid #d4f1e3;
+            border-radius: 8px;
+            font-family: var(--font-body);
+            font-size: 0.9rem;
+            transition: var(--transition);
+            background: #fdfdfd;
+        }
+        .form-input:focus {
+            outline: none;
+            border-color: var(--green-mid);
+            background: #ffffff;
+            box-shadow: 0 0 0 3px rgba(39, 174, 118, 0.15);
+        }
+        .payment-options {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin-top: 0.5rem;
+        }
+        .payment-option {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.25rem;
+            border: 1.5px solid #d4f1e3;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: var(--transition);
+            font-size: 0.9rem;
+            font-weight: 500;
+            background: #fafdfb;
+        }
+        .payment-option:hover {
+            border-color: var(--green-light);
+            background: var(--green-pale);
+        }
+        .payment-option input[type="radio"]:checked + span {
+            color: var(--green-dark);
+            font-weight: 600;
+        }
+        .btn-confirm-order {
+            background: linear-gradient(135deg, var(--green-mid), var(--green-dark));
+            color: #ffffff;
+            font-size: 1rem;
+            font-weight: 700;
+            padding: 0.9rem 2rem;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            transition: var(--transition);
+            box-shadow: 0 4px 15px rgba(11, 61, 44, 0.2);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .btn-confirm-order:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(11, 61, 44, 0.3);
+        }
+    </style>
 </head>
 <body>
 
@@ -20,7 +122,7 @@
 <main class="page-content">
 
     <h2 class="page-title">🛒 Shopping Cart</h2>
-    <p class="page-subtitle">Review your items before checkout</p>
+    <p class="page-subtitle">Review your agricultural inputs and confirm delivery details</p>
 
     <!-- Messages -->
     <div th:if="${successMsg}" class="alert alert-success">
@@ -46,13 +148,13 @@
                 <tr th:each="item : ${cartItems}">
                     <td class="cart-product-info">
                         <span class="cart-product-icon" th:text="${item.product.imageUrl}">🌾</span>
-                        <span th:text="${item.product.name}">Product</span>
+                        <span th:text="${item.product.name}" style="font-weight:600;">Product</span>
                     </td>
                     <td>₹<span th:text="${#numbers.formatDecimal(item.product.price, 1, 2)}">0.00</span></td>
                     <td>
                         <form th:action="@{/cart/update}" method="post" class="qty-form">
                             <input type="hidden" name="cartItemId" th:value="${item.id}"/>
-                            <input type="number" name="quantity" th:value="${item.quantity}" min="1" max="50" class="qty-input"/>
+                            <input type="number" name="quantity" th:value="${item.quantity}" min="1" max="100" class="qty-input"/>
                             <button type="submit" class="btn-update">Update</button>
                         </form>
                     </td>
@@ -72,23 +174,99 @@
         <!-- Cart Footer -->
         <div class="cart-footer">
             <div class="cart-total">
-                Total: <strong>₹<span th:text="${#numbers.formatDecimal(cartTotal, 1, 2)}">0.00</span></strong>
+                Total Amount: <strong>₹<span th:text="${#numbers.formatDecimal(cartTotal, 1, 2)}">0.00</span></strong>
             </div>
             <div class="cart-actions">
-                <a href="/store" class="btn-continue">Continue Shopping</a>
-                <form th:action="@{/cart/checkout}" method="post" style="display:inline;">
-                    <button type="submit" class="btn-checkout">Place Order</button>
-                </form>
+                <a href="/store" class="btn-continue">← Continue Shopping</a>
+                <a href="#checkout-details" class="btn-checkout" onclick="document.getElementById('checkout-details').scrollIntoView({behavior:'smooth'});">Proceed to Checkout ↓</a>
             </div>
         </div>
+    </div>
+
+    <!-- Delivery & Payment Checkout Form -->
+    <div th:if="${cartItems != null and !cartItems.isEmpty()}" id="checkout-details" class="checkout-section">
+        <h3 class="checkout-title">🚚 Shipping Address &amp; Order Details</h3>
+        <p class="checkout-subtitle">Enter your delivery address below. An itemized invoice receipt will be sent directly to your registered email address.</p>
+
+        <form th:action="@{/cart/checkout}" method="post">
+            <div class="form-grid">
+                <div>
+                    <label class="form-label" for="customerName">Full Name *</label>
+                    <input type="text" id="customerName" name="customerName" class="form-input"
+                           th:value="${currentUser != null ? currentUser.fullName : ''}" required placeholder="Enter full recipient name"/>
+                </div>
+
+                <div>
+                    <label class="form-label" for="email">Receipt Email Address *</label>
+                    <input type="email" id="email" name="email" class="form-input"
+                           th:value="${currentUser != null ? currentUser.email : ''}" required placeholder="name@example.com"/>
+                </div>
+
+                <div>
+                    <label class="form-label" for="phone">Contact Phone Number *</label>
+                    <input type="tel" id="phone" name="phone" class="form-input" required placeholder="e.g. +91 98765 43210"/>
+                </div>
+
+                <div>
+                    <label class="form-label" for="pincode">Postal PIN Code *</label>
+                    <input type="text" id="pincode" name="pincode" class="form-input" required placeholder="e.g. 533001" pattern="[0-9]{6}"/>
+                </div>
+
+                <div class="form-group-full">
+                    <label class="form-label" for="deliveryAddress">Delivery Street Address / Village *</label>
+                    <input type="text" id="deliveryAddress" name="deliveryAddress" class="form-input" required
+                           placeholder="House / Door No., Street, Landmark, Village or Town"/>
+                </div>
+
+                <div>
+                    <label class="form-label" for="city">City / District *</label>
+                    <input type="text" id="city" name="city" class="form-input" required placeholder="e.g. Kakinada, East Godavari"/>
+                </div>
+
+                <div>
+                    <label class="form-label" for="state">State *</label>
+                    <input type="text" id="state" name="state" class="form-input" required value="Andhra Pradesh"/>
+                </div>
+
+                <div class="form-group-full">
+                    <label class="form-label">Payment Method *</label>
+                    <div class="payment-options">
+                        <label class="payment-option">
+                            <input type="radio" name="paymentMethod" value="Cash on Delivery" checked/>
+                            <span>💵 Cash on Delivery (Pay on Receipt)</span>
+                        </label>
+                        <label class="payment-option">
+                            <input type="radio" name="paymentMethod" value="UPI / QR Code"/>
+                            <span>📱 UPI / QR Code (GPay, PhonePe, Paytm)</span>
+                        </label>
+                        <label class="payment-option">
+                            <input type="radio" name="paymentMethod" value="Net Banking / Card"/>
+                            <span>💳 Net Banking / Agri Credit Card</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div style="margin-top: 2rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+                <div style="font-size:0.9rem; color:var(--text-muted);">
+                    Total Payable: <strong style="font-size:1.2rem; color:var(--green-dark);">₹<span th:text="${#numbers.formatDecimal(cartTotal, 1, 2)}">0.00</span></strong>
+                </div>
+                <button type="submit" class="btn-confirm-order">
+                    ✅ Place Order &amp; Send Receipt
+                </button>
+            </div>
+        </form>
     </div>
 
     <!-- Empty Cart -->
     <div th:if="${cartItems == null or cartItems.isEmpty()}" class="empty-state">
         <div class="empty-icon">🛒</div>
-        <h3>Your cart is empty</h3>
-        <p>Browse our store to find quality fertilizers and pesticides.</p>
-        <a href="/store" class="btn-continue">Go to Store</a>
+        <h3>Your shopping cart is currently empty</h3>
+        <p>Explore our wide selection of certified fertilizers, pesticides, and micronutrients.</p>
+        <div style="margin-top: 1.5rem; display:flex; gap:1rem; justify-content:center;">
+            <a href="/store" class="btn-continue">Go to Store</a>
+            <a href="/orders" class="btn-continue" style="background:#eaf7f0; color:var(--green-dark);">View Previous Orders</a>
+        </div>
     </div>
 
 </main>
