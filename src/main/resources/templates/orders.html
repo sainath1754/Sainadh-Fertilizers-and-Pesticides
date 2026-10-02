@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title th:text="${isAdmin ? 'Admin Orders — Sainadh Fertilizers' : 'My Orders — Sainadh Fertilizers'}">Orders — Sainadh Fertilizers &amp; Pesticides</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap"
+          rel="stylesheet"/>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+    <style>
+        .admin-dashboard-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.25rem;
+            margin-bottom: 2rem;
+        }
+        .stat-card {
+            background: #ffffff;
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(39, 174, 118, 0.2);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        .stat-icon {
+            font-size: 2.2rem;
+            background: var(--green-pale);
+            width: 54px;
+            height: 54px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+        }
+        .stat-value {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: var(--green-dark);
+            line-height: 1.2;
+        }
+        .stat-label {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-top: 0.2rem;
+        }
+        .order-card {
+            background: #ffffff;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            border: 1px solid #e0efe6;
+            margin-bottom: 1.75rem;
+            overflow: hidden;
+            transition: var(--transition);
+        }
+        .order-card:hover {
+            box-shadow: var(--shadow-lg);
+            border-color: var(--green-light);
+        }
+        .order-header {
+            background: linear-gradient(to right, #f4fbf7, #eaf7f0);
+            padding: 1rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            border-bottom: 1px solid #e0efe6;
+        }
+        .order-meta-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--green-dark);
+        }
+        .order-meta-date {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 0.35rem 0.85rem;
+            border-radius: 100px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+        .status-PLACED      { background: #e3f2fd; color: #1976d2; border: 1px solid #bbdefb; }
+        .status-PROCESSING  { background: #fff8e1; color: #f57f17; border: 1px solid #ffe082; }
+        .status-SHIPPED     { background: #ede7f6; color: #512da8; border: 1px solid #d1c4e9; }
+        .status-DELIVERED   { background: #e8f5e9; color: #2e7d32; border: 1px solid #c8e6c9; }
+        .status-CANCELLED   { background: #ffebee; color: #c62828; border: 1px solid #ffcdd2; }
+
+        .order-body {
+            padding: 1.5rem;
+        }
+        .order-details-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.25rem;
+            padding-bottom: 1.25rem;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 0.88rem;
+        }
+        .detail-item strong {
+            color: var(--green-dark);
+            display: block;
+            margin-bottom: 0.2rem;
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .order-items-list {
+            list-style: none;
+            margin-bottom: 1rem;
+        }
+        .order-item-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.6rem 0;
+            border-bottom: 1px dashed #f0f0f0;
+            font-size: 0.9rem;
+        }
+        .order-item-row:last-child {
+            border-bottom: none;
+        }
+        .order-footer {
+            background: #fafdfb;
+            padding: 1rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            border-top: 1px solid #eef6f1;
+        }
+        .order-total-price {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--green-dark);
+        }
+        .admin-status-form {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .status-select {
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            border: 1.5px solid #c8e6c9;
+            font-size: 0.85rem;
+            font-family: var(--font-body);
+            font-weight: 600;
+            background: #ffffff;
+            color: var(--text-dark);
+        }
+        .btn-status-update {
+            background: var(--green-mid);
+            color: #ffffff;
+            border: none;
+            padding: 0.45rem 1rem;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .btn-status-update:hover {
+            background: var(--green-dark);
+        }
+    </style>
+</head>
+<body>
+
+<!-- NAVBAR -->
+<div th:replace="~{fragments/layout :: navbar}"></div>
+
+<!-- MAIN CONTENT -->
+<main class="page-content">
+
+    <div th:if="${isAdmin}">
+        <h2 class="page-title">📋 Admin Orders Management</h2>
+        <p class="page-subtitle">Logged in as Administrator (<span th:text="${currentUser.email}">admin</span>) &bull; View all orders, update statuses, and audit customer receipts</p>
+
+        <!-- Admin Metrics -->
+        <div class="admin-dashboard-stats">
+            <div class="stat-card">
+                <div class="stat-icon">📦</div>
+                <div>
+                    <div class="stat-value" th:text="${totalOrders}">0</div>
+                    <div class="stat-label">Total Orders Placed</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">💰</div>
+                <div>
+                    <div class="stat-value">₹<span th:text="${#numbers.formatDecimal(totalRevenue, 1, 2)}">0.00</span></div>
+                    <div class="stat-label">Gross Revenue</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">⏳</div>
+                <div>
+                    <div class="stat-value" th:text="${placedCount + processingCount}">0</div>
+                    <div class="stat-label">Pending / Processing</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">✅</div>
+                <div>
+                    <div class="stat-value" th:text="${deliveredCount}">0</div>
+                    <div class="stat-label">Delivered Orders</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div th:unless="${isAdmin}">
+        <h2 class="page-title">📦 My Previous Orders</h2>
+        <p class="page-subtitle">Track your placed orders, delivery status, and purchase history</p>
+    </div>
+
+    <!-- Feedback Alerts -->
+    <div th:if="${successMsg}" class="alert alert-success">
+        <span th:text="${successMsg}"></span>
+    </div>
+    <div th:if="${errorMsg}" class="alert alert-danger">
+        <span th:text="${errorMsg}"></span>
+    </div>
+
+    <!-- Orders List -->
+    <div th:if="${orders != null and !orders.isEmpty()}">
+        <div th:each="order : ${orders}" class="order-card">
+            <!-- Header -->
+            <div class="order-header">
+                <div>
+                    <span class="order-meta-title">Order #<span th:text="${order.id}">101</span></span>
+                    <span th:if="${isAdmin}" style="margin-left: 0.5rem; font-size:0.85rem; color:var(--green-mid); font-weight:600;">
+                        [Customer: <span th:text="${order.user != null ? order.user.username : 'Guest'}"></span>]
+                    </span>
+                    <div class="order-meta-date">
+                        Placed on <span th:text="${order.orderedAt != null ? #temporals.format(order.orderedAt, 'dd MMMM yyyy, hh:mm a') : 'Recently'}">01 Jan 2026</span>
+                    </div>
+                </div>
+                <div>
+                    <span th:class="'status-badge status-' + ${order.status}" th:text="${order.status}">PLACED</span>
+                </div>
+            </div>
+
+            <!-- Body: Customer info & delivery details -->
+            <div class="order-body">
+                <div class="order-details-grid">
+                    <div class="detail-item">
+                        <strong>Recipient Contact</strong>
+                        <span th:text="${order.customerName != null ? order.customerName : (order.user != null ? order.user.fullName : 'Customer')}">Name</span><br/>
+                        <span style="color:var(--text-muted); font-size:0.82rem;" th:text="${order.phone}">Phone</span>
+                    </div>
+                    <div class="detail-item">
+                        <strong>Receipt Email</strong>
+                        <span th:text="${order.email != null ? order.email : (order.user != null ? order.user.email : 'N/A')}">Email</span>
+                    </div>
+                    <div class="detail-item">
+                        <strong>Delivery Address</strong>
+                        <span th:text="${order.deliveryAddress != null ? order.deliveryAddress : 'Standard Delivery'}">Address</span><br/>
+                        <span style="color:var(--text-muted); font-size:0.82rem;" th:text="${(order.city != null ? order.city : '') + ', ' + (order.state != null ? order.state : '') + ' ' + (order.pincode != null ? order.pincode : '')}">City, State</span>
+                    </div>
+                    <div class="detail-item">
+                        <strong>Payment Method</strong>
+                        <span th:text="${order.paymentMethod != null ? order.paymentMethod : 'Cash on Delivery'}">Method</span>
+                    </div>
+                </div>
+
+                <!-- Itemized Products -->
+                <div style="font-weight:600; font-size:0.85rem; color:var(--text-muted); text-transform:uppercase; margin-bottom:0.5rem; letter-spacing:0.05em;">
+                    Items in this order:
+                </div>
+                <ul class="order-items-list">
+                    <li th:each="item : ${order.items}" class="order-item-row">
+                        <div>
+                            <span th:text="${item.product != null ? item.product.imageUrl : '🌾'}">🌾</span>
+                            <span style="font-weight:600; margin-left:0.4rem;" th:text="${item.product != null ? item.product.name : 'Fertilizer Product'}">Product</span>
+                            <span style="color:var(--text-muted); font-size:0.85rem;"> &times; <span th:text="${item.quantity}">1</span></span>
+                        </div>
+                        <div style="font-weight:600; color:var(--text-dark);">
+                            ₹<span th:text="${#numbers.formatDecimal(item.price * item.quantity, 1, 2)}">0.00</span>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Footer: Total amount and Admin status editor -->
+            <div class="order-footer">
+                <div class="order-total-price">
+                    Total Order Value: ₹<span th:text="${#numbers.formatDecimal(order.totalAmount, 1, 2)}">0.00</span>
+                </div>
+
+                <!-- Admin Status Update Form -->
+                <div th:if="${isAdmin}">
+                    <form th:action="@{'/orders/' + ${order.id} + '/status'}" method="post" class="admin-status-form">
+                        <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Change Status:</label>
+                        <select name="status" class="status-select">
+                            <option value="PLACED" th:selected="${order.status == 'PLACED'}">PLACED</option>
+                            <option value="PROCESSING" th:selected="${order.status == 'PROCESSING'}">PROCESSING</option>
+                            <option value="SHIPPED" th:selected="${order.status == 'SHIPPED'}">SHIPPED</option>
+                            <option value="DELIVERED" th:selected="${order.status == 'DELIVERED'}">DELIVERED</option>
+                            <option value="CANCELLED" th:selected="${order.status == 'CANCELLED'}">CANCELLED</option>
+                        </select>
+                        <button type="submit" class="btn-status-update">Save</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Empty Orders State -->
+    <div th:if="${orders == null or orders.isEmpty()}" class="empty-state">
+        <div class="empty-icon">📦</div>
+        <h3>No orders found</h3>
+        <p th:if="${isAdmin}">No customer orders have been placed on the platform yet.</p>
+        <p th:unless="${isAdmin}">You haven't placed any orders yet. Visit our store to purchase high quality fertilizers and pesticides.</p>
+        <div style="margin-top:1.5rem;">
+            <a href="/store" class="btn-continue">Go to Store</a>
+        </div>
+    </div>
+
+</main>
+
+<!-- FOOTER -->
+<div th:replace="~{fragments/layout :: footer}"></div>
+
+</body>
+</html>

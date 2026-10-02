@@ -9,6 +9,12 @@ public interface OrderRepository extends JpaRepository<OrderRecord, Long> {
     // Get all orders for a user, most recent first
     List<OrderRecord> findByUserIdOrderByOrderedAtDesc(Long userId);
 
+    // Get all orders across all users (for admin), most recent first
+    List<OrderRecord> findAllByOrderByOrderedAtDesc();
+
     // Count orders for a user
     long countByUserId(Long userId);
+
+    // Count orders by status (for admin dashboard metrics)
+    long countByStatus(String status);
 }

@@ -28,13 +28,16 @@ public class UserService {
             return "Email is already registered. Please use a different email.";
         }
 
+        // Assign ADMIN role if username is "admin" or email is "sainadh1754@gmail.com"
+        String role = ("admin".equalsIgnoreCase(username) || "sainadh1754@gmail.com".equalsIgnoreCase(email)) ? "ADMIN" : "USER";
+
         // Create and save the new user
         User newUser = User.builder()
                 .username(username)
                 .fullName(fullName)
                 .email(email)
                 .password(passwordEncoder.encode(password))
-                .role("USER")
+                .role(role)
                 .enabled(true)
                 .locked(false)
                 .failedAttempts(0)
