@@ -14,11 +14,20 @@
         <a href="/home" class="nav-link">Home</a>
         <a href="/about" class="nav-link">About</a>
         <a href="/store" class="nav-link">Store</a>
-        <a href="/cart" class="nav-link">Cart</a>
-        <a href="/chatbot" class="nav-link">Chatbot</a>
+        <a href="/cart" class="nav-link">
+            <span style="font-size:1rem; margin-right:2px;">🛒</span> Cart
+        </a>
+        <a href="/orders" class="nav-link">
+            <span sec:authorize="hasRole('ADMIN')">📋 All Orders</span>
+            <span sec:authorize="!hasRole('ADMIN')">📦 Orders</span>
+        </a>
+        <a href="/chatbot" class="nav-link">
+            <span>💬</span> Chatbot &amp; Disease Advisor
+        </a>
     </div>
     <div class="navbar-user">
         <span>Hello, <strong sec:authentication="name">User</strong></span>
+        <span sec:authorize="hasRole('ADMIN')" style="background:var(--accent); color:#ffffff; font-size:0.7rem; font-weight:700; padding:2px 8px; border-radius:100px; text-transform:uppercase; letter-spacing:0.05em;">ADMIN</span>
         <form th:action="@{/logout}" method="post" style="margin:0;">
             <button type="submit" class="btn-logout">Logout</button>
         </form>
@@ -30,7 +39,7 @@
      ════════════════════════════════════════════════════════ -->
 <footer th:fragment="footer" class="footer">
     <div class="footer-main">
-        &copy; 2025 Sainadh Fertilizers &amp; Pesticides. All rights reserved.
+        &copy; 2026 Sainadh Fertilizers &amp; Pesticides. All rights reserved.
     </div>
     <div class="footer-dedication">
         Dedicated to <strong>Suresh Swamy Naidu Pragada</strong> 💓

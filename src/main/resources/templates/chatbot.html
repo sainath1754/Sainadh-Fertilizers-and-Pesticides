@@ -5,11 +5,393 @@
 <head>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>Chatbot — Sainadh Fertilizers &amp; Pesticides</title>
+
+    <!-- CSRF token for secure AJAX calls -->
+    <meta name="_csrf"        th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+
+    <title>Chatbot &amp; Disease Advisor — Sainadh Fertilizers &amp; Pesticides</title>
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Inter:wght@400;600&display=swap"
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap"
           rel="stylesheet"/>
     <link rel="stylesheet" th:href="@{/css/style.css}"/>
+
+    <style>
+        /* ══════════════════════════════════════════════════════════
+           CHATBOT & DISEASE ADVISOR UNIFIED STYLES (Light Green Theme)
+           ══════════════════════════════════════════════════════════ */
+        .advisor-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.25fr;
+            gap: 1.75rem;
+            margin-top: 1.5rem;
+            align-items: start;
+        }
+
+        @media (max-width: 920px) {
+            .advisor-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ── Scanner Card ──────────────────────────────────────── */
+        .scanner-card {
+            background: #ffffff;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(39, 174, 118, 0.2);
+            padding: 1.75rem;
+            transition: var(--transition);
+        }
+        .scanner-card:hover {
+            box-shadow: var(--shadow-lg);
+            border-color: var(--green-light);
+        }
+        .section-heading {
+            font-family: var(--font-head);
+            font-size: 1.25rem;
+            color: var(--green-dark);
+            margin-bottom: 0.35rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .section-desc {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 1.25rem;
+            line-height: 1.45;
+        }
+
+        /* ── Upload Zone ───────────────────────────────────────── */
+        .leaf-dropzone {
+            border: 2px dashed rgba(39, 174, 118, 0.4);
+            border-radius: 12px;
+            padding: 2rem 1.5rem;
+            text-align: center;
+            background: #fafdfb;
+            cursor: pointer;
+            transition: var(--transition);
+            position: relative;
+        }
+        .leaf-dropzone:hover,
+        .leaf-dropzone.drag-over {
+            border-color: var(--green-light);
+            background: var(--green-pale);
+            transform: translateY(-2px);
+        }
+        .leaf-dropzone input[type="file"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+            width: 100%;
+            height: 100%;
+        }
+        .dropzone-icon {
+            font-size: 2.8rem;
+            display: block;
+            margin-bottom: 0.5rem;
+        }
+        .dropzone-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--green-dark);
+        }
+        .dropzone-hint {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            margin-top: 0.3rem;
+        }
+
+        /* ── Preview ───────────────────────────────────────────── */
+        #previewBox {
+            display: none;
+            margin-top: 1.25rem;
+            background: #f4fbf7;
+            border: 1px solid #d4f1e3;
+            border-radius: 10px;
+            padding: 0.85rem;
+            animation: fadeIn 0.3s ease;
+        }
+        .preview-flex {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        #previewThumb {
+            width: 72px;
+            height: 72px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 2px solid var(--green-light);
+        }
+        .preview-meta {
+            flex: 1;
+            font-size: 0.85rem;
+        }
+        .preview-filename {
+            font-weight: 600;
+            color: var(--green-dark);
+            word-break: break-all;
+        }
+        .preview-size {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            margin-top: 0.2rem;
+        }
+        .btn-clear-img {
+            background: #ffebee;
+            color: #c62828;
+            border: 1px solid #ffcdd2;
+            border-radius: 6px;
+            padding: 0.35rem 0.65rem;
+            font-size: 0.75rem;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        /* ── Scan Button ───────────────────────────────────────── */
+        .btn-diagnose-leaf {
+            width: 100%;
+            margin-top: 1rem;
+            padding: 0.85rem;
+            background: linear-gradient(135deg, var(--green-mid), var(--green-dark));
+            color: #ffffff;
+            font-size: 0.95rem;
+            font-weight: 700;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: var(--transition);
+            box-shadow: 0 4px 14px rgba(11, 61, 44, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        .btn-diagnose-leaf:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(11, 61, 44, 0.3);
+        }
+        .btn-diagnose-leaf:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* ── Diagnostic Result Card ────────────────────────────── */
+        #diagnosticReport {
+            display: none;
+            margin-top: 1.5rem;
+            background: #ffffff;
+            border-radius: 12px;
+            border: 1.5px solid var(--green-light);
+            padding: 1.25rem;
+            box-shadow: 0 4px 20px rgba(39, 174, 118, 0.15);
+            animation: fadeInUp 0.4s ease;
+        }
+        .report-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 0.85rem;
+        }
+        .report-crop-badge {
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 0.2rem 0.65rem;
+            border-radius: 100px;
+            background: var(--green-pale);
+            color: var(--green-mid);
+            text-transform: uppercase;
+        }
+        .report-disease-name {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--green-dark);
+            margin: 0.25rem 0;
+        }
+        .confidence-meter {
+            margin: 0.85rem 0;
+        }
+        .confidence-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-dark);
+            margin-bottom: 0.3rem;
+        }
+        .confidence-track {
+            height: 8px;
+            border-radius: 100px;
+            background: #e0f2e9;
+            overflow: hidden;
+        }
+        .confidence-bar {
+            height: 100%;
+            border-radius: 100px;
+            background: linear-gradient(90deg, var(--green-mid), var(--green-light));
+            width: 0%;
+            transition: width 1s ease;
+        }
+        .treatment-box {
+            background: #fafdfb;
+            border: 1px solid #d4f1e3;
+            border-radius: 8px;
+            padding: 0.85rem;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            color: #2c3e50;
+            max-height: 240px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            margin-top: 0.75rem;
+        }
+        .source-tag {
+            display: inline-block;
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            background: #eaf7f0;
+            color: var(--green-dark);
+            margin-top: 0.5rem;
+        }
+
+        /* ── Unified Chat Assistant ────────────────────────────── */
+        .chat-card {
+            background: #ffffff;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(39, 174, 118, 0.2);
+            display: flex;
+            flex-direction: column;
+            height: 680px;
+        }
+        .chat-card-header {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid #eef6f1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #fbfdfc;
+            border-radius: var(--radius) var(--radius) 0 0;
+        }
+        .chat-messages-scroll {
+            flex: 1;
+            padding: 1.25rem;
+            overflow-y: auto;
+            background: #fdfefe;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        .chat-msg {
+            display: flex;
+            gap: 0.75rem;
+            max-width: 85%;
+        }
+        .chat-msg.user {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+        .chat-msg.bot {
+            align-self: flex-start;
+        }
+        .msg-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            flex-shrink: 0;
+        }
+        .chat-msg.bot .msg-avatar {
+            background: var(--green-pale);
+            border: 1px solid #c8e6c9;
+        }
+        .chat-msg.user .msg-avatar {
+            background: #e0f2fe;
+            border: 1px solid #bae6fd;
+        }
+        .msg-bubble {
+            padding: 0.85rem 1.15rem;
+            border-radius: 14px;
+            font-size: 0.88rem;
+            line-height: 1.55;
+        }
+        .chat-msg.bot .msg-bubble {
+            background: #f4fbf7;
+            color: var(--text-dark);
+            border: 1px solid #d4f1e3;
+            border-top-left-radius: 4px;
+        }
+        .chat-msg.user .msg-bubble {
+            background: linear-gradient(135deg, var(--green-mid), var(--green-dark));
+            color: #ffffff;
+            border-top-right-radius: 4px;
+        }
+        .chat-footer {
+            padding: 1rem 1.25rem;
+            border-top: 1px solid #eef6f1;
+            background: #ffffff;
+            border-radius: 0 0 var(--radius) var(--radius);
+        }
+        .chat-input-row {
+            display: flex;
+            gap: 0.5rem;
+        }
+        .chat-text-box {
+            flex: 1;
+            padding: 0.75rem 1rem;
+            border: 1.5px solid #d4f1e3;
+            border-radius: 8px;
+            font-family: var(--font-body);
+            font-size: 0.9rem;
+        }
+        .chat-text-box:focus {
+            outline: none;
+            border-color: var(--green-mid);
+        }
+        .btn-send-chat {
+            background: var(--green-mid);
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            padding: 0 1.25rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .btn-send-chat:hover {
+            background: var(--green-dark);
+        }
+        .quick-chips {
+            display: flex;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+            margin-top: 0.6rem;
+        }
+        .quick-chip {
+            background: #f0f7f3;
+            border: 1px solid #d4f1e3;
+            color: var(--green-dark);
+            font-size: 0.75rem;
+            padding: 0.25rem 0.65rem;
+            border-radius: 100px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .quick-chip:hover {
+            background: var(--green-pale);
+            border-color: var(--green-light);
+        }
+    </style>
 </head>
 <body>
 
@@ -17,36 +399,125 @@
 <div th:replace="~{fragments/layout :: navbar}"></div>
 
 <!-- MAIN CONTENT -->
-<main class="page-content">
+<main class="page-content" style="max-width: 1200px;">
 
-    <h2 class="page-title">💬 Agricultural Assistant</h2>
-    <p class="page-subtitle">Ask questions about fertilizers, pesticides, and crop care</p>
+    <h2 class="page-title">💬 Chatbot &amp; 🌿 Plant Disease Advisor</h2>
+    <p class="page-subtitle">Instant Vision Transformer foliar disease diagnosis paired with an interactive agronomic intelligence assistant</p>
 
-    <!-- Chat Container -->
-    <div class="chat-container">
-        <div class="chat-messages" id="chatMessages">
-            <!-- Bot welcome message -->
-            <div class="chat-message bot-message">
-                <div class="message-avatar">🌿</div>
-                <div class="message-bubble">
-                    Hello! I'm your agricultural assistant. I can help you with questions about
-                    fertilizers, pesticides, and crop care. How can I help you today?
+    <!-- Two-column Unified Layout -->
+    <div class="advisor-grid">
+
+        <!-- Left Column: Leaf Scanner -->
+        <div class="scanner-card">
+            <h3 class="section-heading">🌿 Foliar Disease Scanner</h3>
+            <p class="section-desc">Upload or drag a clear leaf photograph. Our ViT-B/16 model will analyze foliar lesion morphology and retrieve ICAR/FAO treatment recommendations.</p>
+
+            <div class="leaf-dropzone" id="leafDropzone">
+                <input type="file" id="leafFileInput" accept="image/*"/>
+                <span class="dropzone-icon">🍃</span>
+                <div class="dropzone-title">Click to upload or drag leaf photo</div>
+                <div class="dropzone-hint">Supports JPG, PNG, WEBP (Max 10 MB)</div>
+            </div>
+
+            <!-- Image Preview Box -->
+            <div id="previewBox">
+                <div class="preview-flex">
+                    <img id="previewThumb" src="" alt="Selected leaf preview"/>
+                    <div class="preview-meta">
+                        <div class="preview-filename" id="previewFileName">—</div>
+                        <div class="preview-size" id="previewFileSize">—</div>
+                    </div>
+                    <button type="button" class="btn-clear-img" id="btnClearImg">✕ Clear</button>
+                </div>
+            </div>
+
+            <!-- Action Button -->
+            <button type="button" class="btn-diagnose-leaf" id="btnDiagnoseLeaf" disabled>
+                <span>🔍</span> Run AI Disease Diagnosis
+            </button>
+
+            <!-- Diagnostic Report -->
+            <div id="diagnosticReport">
+                <div class="report-header">
+                    <span style="font-size:1.8rem;" id="repIcon">🦠</span>
+                    <div>
+                        <span class="report-crop-badge" id="repCrop">Tomato</span>
+                        <div class="report-disease-name" id="repDisease">Early Blight</div>
+                    </div>
+                </div>
+
+                <!-- Confidence -->
+                <div class="confidence-meter">
+                    <div class="confidence-info">
+                        <span>Model Diagnosis Confidence:</span>
+                        <span id="repConfidenceText">94.7%</span>
+                    </div>
+                    <div class="confidence-track">
+                        <div class="confidence-bar" id="repConfidenceBar"></div>
+                    </div>
+                </div>
+
+                <!-- Treatment Section -->
+                <div style="font-weight:700; font-size:0.8rem; text-transform:uppercase; color:var(--green-dark); margin-top:0.75rem; letter-spacing:0.05em;">
+                    💊 Prescribed Treatment (ICAR / FAO):
+                </div>
+                <div class="treatment-box" id="repTreatment">
+                    Generating recommendation...
+                </div>
+
+                <div id="repSourcesBox" style="margin-top:0.5rem;">
+                    <span class="source-tag">📚 ICAR / FAO Agronomic Standard</span>
+                </div>
+
+                <button type="button" id="btnAskInChat" class="btn-diagnose-leaf" style="margin-top:1rem; background:var(--green-pale); color:var(--green-dark); border:1px solid #c8e6c9;">
+                    💬 Ask Assistant About This Disease
+                </button>
+            </div>
+        </div>
+
+        <!-- Right Column: Agricultural Chat Assistant -->
+        <div class="chat-card">
+            <div class="chat-card-header">
+                <div>
+                    <h3 style="font-family:var(--font-head); font-size:1.15rem; color:var(--green-dark); margin:0;">
+                        🌱 Sainadh Farm Care Assistant
+                    </h3>
+                    <span style="font-size:0.8rem; color:var(--success); font-weight:600;">● Online &bull; 24/7 Agronomic Support</span>
+                </div>
+                <button type="button" onclick="clearChat()" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:0.8rem;">
+                    Clear Chat
+                </button>
+            </div>
+
+            <!-- Messages Stream -->
+            <div class="chat-messages-scroll" id="chatStream">
+                <div class="chat-msg bot">
+                    <div class="msg-avatar">🌿</div>
+                    <div class="msg-bubble">
+                        Namaste! I'm your <strong>Sainadh Agricultural Assistant</strong>.<br/><br/>
+                        You can ask me questions about fertilizer dosages, pesticide selection, or upload a leaf photo on the left for instant disease diagnosis. How can I assist your crop today?
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer with Chips and Input -->
+            <div class="chat-footer">
+                <div class="chat-input-row">
+                    <input type="text" id="chatInputText" class="chat-text-box"
+                           placeholder="Ask about fertilizers, pesticides, dosage, or crop diseases..."
+                           autocomplete="off"/>
+                    <button type="button" id="btnChatSend" class="btn-send-chat" onclick="sendUserMessage()">Send</button>
+                </div>
+
+                <div class="quick-chips">
+                    <span class="quick-chip" onclick="quickAsk('What fertilizer is best for tomato early blight?')">🍅 Tomato Blight</span>
+                    <span class="quick-chip" onclick="quickAsk('Recommended Urea dosage for paddy / rice?')">🌾 Rice Urea Dose</span>
+                    <span class="quick-chip" onclick="quickAsk('Tell me about Mancozeb and Neem Oil prices')">💰 Fungicide Prices</span>
+                    <span class="quick-chip" onclick="quickAsk('How to control powdery mildew organically?')">🌿 Organic Mildew</span>
                 </div>
             </div>
         </div>
 
-        <!-- Chat Input -->
-        <div class="chat-input-area">
-            <input type="text" id="chatInput" class="chat-input"
-                   placeholder="Type your question here..." autocomplete="off"/>
-            <button id="sendBtn" class="btn-send" onclick="sendMessage()">Send</button>
-        </div>
-    </div>
-
-    <div class="card" style="margin-top:1.5rem;">
-        <p style="color: var(--text-muted); font-size:0.85rem; text-align:center;">
-            <strong>Note:</strong> This is a demo chatbot interface. Full AI integration will be added in a future update.
-        </p>
     </div>
 
 </main>
@@ -54,78 +525,246 @@
 <!-- FOOTER -->
 <div th:replace="~{fragments/layout :: footer}"></div>
 
-<!-- Chatbot JavaScript (UI only — no backend) -->
 <script>
-    // Predefined responses for demo purposes
-    var responses = {
-        "hello": "Hello! How can I help you with farming today?",
-        "hi": "Hi there! Ask me anything about fertilizers or pesticides.",
-        "fertilizer": "We offer Urea, DAP, MOP, NPK 20-20-20, Super Phosphate, and Organic Vermicompost. Visit our Store to see all products!",
-        "pesticide": "Our pesticide range includes Chlorpyrifos, Imidacloprid, Mancozeb, Glyphosate, Neem Oil, and Cypermethrin. Check the Store for details!",
-        "urea": "Urea (46-0-0) is a high nitrogen fertilizer best for leafy crop growth. Price: ₹350/bag.",
-        "dap": "DAP (18-46-0) is great for root development and early plant growth. Price: ₹1350/bag.",
-        "neem": "Neem Oil Extract is an organic bio-pesticide that controls sucking pests and fungal infections. Price: ₹280/bottle.",
-        "price": "Our products range from ₹250 to ₹1350. Visit the Store page for detailed pricing.",
-        "order": "You can place orders through our Store page. Add items to cart and checkout!",
-        "help": "I can help with: product info, prices, crop care tips, and order guidance. Just ask!",
-        "thanks": "You're welcome! Happy farming! 🌾",
-        "thank you": "You're welcome! Let me know if you need anything else.",
-        "bye": "Goodbye! Wishing you a great harvest! 🌿"
-    };
+    /* ══════════════════════════════════════════════════════════
+       CLIENT-SIDE DIAGNOSTIC & CONVERSATIONAL SCRIPT
+       ══════════════════════════════════════════════════════════ */
+    const CSRF_TOKEN  = document.querySelector('meta[name="_csrf"]')?.content;
+    const CSRF_HEADER = document.querySelector('meta[name="_csrf_header"]')?.content;
 
-    function sendMessage() {
-        var input = document.getElementById('chatInput');
-        var message = input.value.trim();
-        if (message === '') return;
+    const leafDropzone    = document.getElementById('leafDropzone');
+    const leafFileInput   = document.getElementById('leafFileInput');
+    const previewBox      = document.getElementById('previewBox');
+    const previewThumb    = document.getElementById('previewThumb');
+    const previewFileName = document.getElementById('previewFileName');
+    const previewFileSize = document.getElementById('previewFileSize');
+    const btnClearImg     = document.getElementById('btnClearImg');
+    const btnDiagnoseLeaf = document.getElementById('btnDiagnoseLeaf');
+    const diagnosticReport= document.getElementById('diagnosticReport');
+    const repConfidenceBar= document.getElementById('repConfidenceBar');
+    const btnAskInChat    = document.getElementById('btnAskInChat');
 
-        // Add user message
-        addMessage(message, 'user');
-        input.value = '';
+    let currentBase64 = null;
+    let latestDiagnosis = null;
 
-        // Generate bot response after a short delay
-        setTimeout(function() {
-            var reply = getBotReply(message);
-            addMessage(reply, 'bot');
+    // Drag and Drop
+    leafDropzone.addEventListener('dragover', (e) => { e.preventDefault(); leafDropzone.classList.add('drag-over'); });
+    leafDropzone.addEventListener('dragleave', () => leafDropzone.classList.remove('drag-over'));
+    leafDropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        leafDropzone.classList.remove('drag-over');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+            handleSelectedFile(e.dataTransfer.files[0]);
+        }
+    });
+
+    leafFileInput.addEventListener('change', () => {
+        if (leafFileInput.files && leafFileInput.files[0]) {
+            handleSelectedFile(leafFileInput.files[0]);
+        }
+    });
+
+    function handleSelectedFile(file) {
+        if (!file.type.startsWith('image/')) {
+            alert('Please select a valid image file (JPG or PNG).');
+            return;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+            alert('Image size exceeds 10 MB limit.');
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            currentBase64 = e.target.result;
+            previewThumb.src = currentBase64;
+            previewFileName.textContent = file.name;
+            previewFileSize.textContent = (file.size / 1024).toFixed(1) + ' KB';
+            previewBox.style.display = 'block';
+            btnDiagnoseLeaf.disabled = false;
+            diagnosticReport.style.display = 'none';
+        };
+        reader.readAsDataURL(file);
+    }
+
+    btnClearImg.addEventListener('click', () => {
+        currentBase64 = null;
+        leafFileInput.value = '';
+        previewBox.style.display = 'none';
+        btnDiagnoseLeaf.disabled = true;
+        diagnosticReport.style.display = 'none';
+    });
+
+    // Run Diagnosis
+    btnDiagnoseLeaf.addEventListener('click', async () => {
+        if (!currentBase64) return;
+
+        btnDiagnoseLeaf.disabled = true;
+        btnDiagnoseLeaf.innerHTML = '<span>⏳</span> Diagnosing Leaf with ViT-B/16...';
+
+        try {
+            const res = await fetch('/chatbot/api/diagnose', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    [CSRF_HEADER]: CSRF_TOKEN
+                },
+                body: JSON.stringify({ image_base64: currentBase64 })
+            });
+
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.message || 'AI diagnosis failed. Status: ' + res.status);
+            }
+
+            const data = await res.json();
+            if (data.status === 'error') {
+                throw new Error(data.message || 'Diagnostic service error');
+            }
+
+            latestDiagnosis = data;
+            displayDiagnosticResult(data);
+
+            // Add result to chat stream
+            appendBotMessage(`🔬 <strong>Diagnosis Complete!</strong> I have analyzed your leaf image:
+                <br/>&bull; Crop: <strong>${data.crop || 'Plant'}</strong>
+                <br/>&bull; Condition: <strong>${data.disease || 'Detected Condition'}</strong>
+                <br/>&bull; Confidence: <strong>${(data.confidence * 100).toFixed(1)}%</strong>
+                <br/><br/>You can read the full treatment prescription on the left, or ask me any question about how to apply fungicides or manage this crop!`);
+
+        } catch (err) {
+            alert('Diagnostic Service Notice: ' + err.message);
+        } finally {
+            btnDiagnoseLeaf.disabled = false;
+            btnDiagnoseLeaf.innerHTML = '<span>🔍</span> Run AI Disease Diagnosis';
+        }
+    });
+
+    function displayDiagnosticResult(data) {
+        const isHealthy = (data.disease || '').toLowerCase().includes('healthy');
+        const pct = Math.round((data.confidence || 0) * 100);
+
+        document.getElementById('repIcon').textContent = isHealthy ? '✅' : '🦠';
+        document.getElementById('repCrop').textContent = data.crop || 'Crop';
+        document.getElementById('repDisease').textContent = data.disease || 'Condition';
+        document.getElementById('repConfidenceText').textContent = pct + '%';
+        repConfidenceBar.style.width = pct + '%';
+        document.getElementById('repTreatment').textContent = data.treatment || 'No specific prescription available.';
+
+        diagnosticReport.style.display = 'block';
+    }
+
+    btnAskInChat.addEventListener('click', () => {
+        if (!latestDiagnosis) return;
+        const q = `How should I manage ${latestDiagnosis.crop} ${latestDiagnosis.disease} in my field?`;
+        document.getElementById('chatInputText').value = q;
+        sendUserMessage();
+    });
+
+    // ── Chat Functionality ───────────────────────────────────
+    const chatStream = document.getElementById('chatStream');
+    const chatInputText = document.getElementById('chatInputText');
+
+    chatInputText.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') sendUserMessage();
+    });
+
+    function quickAsk(text) {
+        chatInputText.value = text;
+        sendUserMessage();
+    }
+
+    function sendUserMessage() {
+        const query = chatInputText.value.trim();
+        if (!query) return;
+
+        appendUserMessage(query);
+        chatInputText.value = '';
+
+        // Bot response simulation with agricultural domain knowledge
+        setTimeout(() => {
+            const reply = generateAgriculturalReply(query);
+            appendBotMessage(reply);
         }, 600);
     }
 
-    function addMessage(text, sender) {
-        var container = document.getElementById('chatMessages');
-        var div = document.createElement('div');
-        div.className = 'chat-message ' + sender + '-message';
-
-        var avatar = document.createElement('div');
-        avatar.className = 'message-avatar';
-        avatar.textContent = sender === 'bot' ? '🌿' : '👤';
-
-        var bubble = document.createElement('div');
-        bubble.className = 'message-bubble';
-        bubble.textContent = text;
-
-        div.appendChild(avatar);
-        div.appendChild(bubble);
-        container.appendChild(div);
-
-        // Scroll to bottom
-        container.scrollTop = container.scrollHeight;
+    function appendUserMessage(text) {
+        const msgDiv = document.createElement('div');
+        msgDiv.className = 'chat-msg user';
+        msgDiv.innerHTML = `
+            <div class="msg-avatar">👤</div>
+            <div class="msg-bubble">${escapeHtml(text)}</div>
+        `;
+        chatStream.appendChild(msgDiv);
+        chatStream.scrollTop = chatStream.scrollHeight;
     }
 
-    function getBotReply(message) {
-        var lower = message.toLowerCase();
-        for (var key in responses) {
-            if (lower.indexOf(key) !== -1) {
-                return responses[key];
-            }
-        }
-        return "I'm not sure about that. You can ask me about fertilizers, pesticides, prices, or orders. For detailed help, please contact us at sainadh1754@gmail.com.";
+    function appendBotMessage(html) {
+        const msgDiv = document.createElement('div');
+        msgDiv.className = 'chat-msg bot';
+        msgDiv.innerHTML = `
+            <div class="msg-avatar">🌿</div>
+            <div class="msg-bubble">${html}</div>
+        `;
+        chatStream.appendChild(msgDiv);
+        chatStream.scrollTop = chatStream.scrollHeight;
     }
 
-    // Allow Enter key to send message
-    document.getElementById('chatInput').addEventListener('keypress', function(e) {
-        if (e.key === 'Enter') {
-            sendMessage();
+    function clearChat() {
+        chatStream.innerHTML = `
+            <div class="chat-msg bot">
+                <div class="msg-avatar">🌿</div>
+                <div class="msg-bubble">Chat cleared. Ask me any agricultural question or scan a leaf on the left!</div>
+            </div>
+        `;
+    }
+
+    function generateAgriculturalReply(q) {
+        const lower = q.toLowerCase();
+
+        if (lower.includes('early blight') || lower.includes('blight')) {
+            return `<strong>Early Blight (Alternaria solani) Management:</strong><br/>
+                    • <strong>Chemical spray:</strong> Apply Mancozeb 75% WP @ 2.5 g/L or Chlorothalonil @ 2 g/L every 7-10 days.<br/>
+                    • <strong>Systemic cure:</strong> For active outbreaks, apply Azoxystrobin + Difenoconazole (Amistar Top) @ 1 mL/L.<br/>
+                    • <strong>Cultural:</strong> Remove lower diseased leaves, avoid overhead sprinkler watering, and mulch around base.`;
         }
-    });
+        if (lower.includes('urea') || lower.includes('nitrogen')) {
+            return `<strong>Urea (46-0-0) Recommendations:</strong><br/>
+                    • For Paddy/Rice: Apply in 3 split doses — 1/3 at basal planting, 1/3 at active tillering (20-25 DAT), and 1/3 at panicle initiation.<br/>
+                    • Price in our store: ₹350 per bag. Top-dress when soil has optimum moisture, not during stagnant flooding.`;
+        }
+        if (lower.includes('dap') || lower.includes('phosphorus')) {
+            return `<strong>DAP (18-46-0) Guidance:</strong><br/>
+                    • DAP provides 18% Ammoniacal Nitrogen and 46% Phosphorus.<br/>
+                    • Essential for root proliferation and early vegetative vigor. Apply as basal dose during sowing/transplanting.<br/>
+                    • Available in our store at ₹1,350/bag.`;
+        }
+        if (lower.includes('neem') || lower.includes('organic')) {
+            return `<strong>Organic Bio-Control Solutions:</strong><br/>
+                    • <strong>Neem Oil Extract (10,000 ppm):</strong> Excellent organic repellent against sucking pests (aphids, thrips, whiteflies). Mix 3 mL/L with mild surfactant.<br/>
+                    • <strong>Trichoderma viride:</strong> Mix 5 kg in 100 kg farmyard manure and incorporate into soil to prevent root rot & wilt.`;
+        }
+        if (lower.includes('price') || lower.includes('cost') || lower.includes('store') || lower.includes('buy')) {
+            return `<strong>Store Catalog Pricing:</strong><br/>
+                    • Urea (46-0-0): ₹350.00<br/>
+                    • DAP (18-46-0): ₹1,350.00<br/>
+                    • MOP Potash: ₹850.00<br/>
+                    • Mancozeb 75% WP: ₹420.00<br/>
+                    • Chlorpyrifos 20% EC: ₹380.00<br/>
+                    Visit our <strong><a href="/store" style="color:var(--green-mid); font-weight:600; text-decoration:underline;">Store Tab</a></strong> to add these directly to your shopping cart!`;
+        }
+        if (lower.includes('order') || lower.includes('status') || lower.includes('delivery')) {
+            return `You can view all placed orders, delivery tracking, and itemized receipts in your <strong><a href="/orders" style="color:var(--green-mid); font-weight:600; text-decoration:underline;">Orders Tab</a></strong>. You will also receive an email invoice on checkout.`;
+        }
+
+        return `Thank you for your question. For best crop performance, ensure soil testing every 2 seasons and maintain balanced N:P:K nutrition. If your plant shows leaf spots or yellowing, upload a photo on the left so our ViT AI can analyze it with precision!`;
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
 </script>
 
 </body>
