@@ -674,18 +674,42 @@
         sendUserMessage();
     }
 
-    function sendUserMessage() {
+    async function sendUserMessage() {
         const query = chatInputText.value.trim();
         if (!query) return;
 
         appendUserMessage(query);
         chatInputText.value = '';
 
-        // Bot response simulation with agricultural domain knowledge
-        setTimeout(() => {
-            const reply = generateAgriculturalReply(query);
-            appendBotMessage(reply);
-        }, 600);
+        try {
+            const payload = {
+                message: query,
+                crop: latestDiagnosis ? (latestDiagnosis.crop || '') : '',
+                disease: latestDiagnosis ? (latestDiagnosis.disease || '') : ''
+            };
+            const res = await fetch('/chatbot/api/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    [csrfHeader]: csrfToken
+                },
+                body: JSON.stringify(payload)
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                if (data.status === 'success' && data.reply) {
+                    const formatted = escapeHtml(data.reply).replace(/\n/g, '<br/>');
+                    appendBotMessage(formatted);
+                    return;
+                }
+            }
+        } catch (err) {
+            // Fall back to local domain replies when Python AI service is offline
+        }
+
+        const reply = generateAgriculturalReply(query);
+        appendBotMessage(reply);
     }
 
     function appendUserMessage(text) {

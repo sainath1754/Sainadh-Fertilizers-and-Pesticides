@@ -79,6 +79,44 @@ public class PythonAIService {
         }
     }
 
+    /**
+     * Calls the Python RAG conversational chat endpoint (/chat).
+     *
+     * @param message  Farmer question
+     * @param crop     Optional diagnosed crop context
+     * @param disease  Optional diagnosed disease context
+     * @return         Response map with status, reply, and sources
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> chat(String message, String crop, String disease) {
+        String url = pythonServiceUrl + "/chat";
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("message", message);
+        if (crop != null && !crop.isBlank()) body.put("crop", crop);
+        if (disease != null && !disease.isBlank()) body.put("disease", disease);
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
+
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
+
+        try {
+            log.info("[PythonAIService] POST {} | message_len={}", url, message.length());
+            ResponseEntity<Map> response = restTemplate.exchange(url, HttpMethod.POST, entity, Map.class);
+            return response.getBody() != null
+                    ? response.getBody()
+                    : Map.of("status", "error", "message", "Empty response from AI chat service.");
+        } catch (ResourceAccessException ex) {
+            log.warn("[PythonAIService] Chat service unreachable at {} — {}", url, ex.getMessage());
+            return Map.of("status", "error", "message", "AI chat service is currently offline.");
+        } catch (Exception ex) {
+            log.error("[PythonAIService] Chat error: {}", ex.getMessage(), ex);
+            return Map.of("status", "error", "message", ex.getMessage());
+        }
+    }
+
     // ── Private helpers ───────────────────────────────────────────
 
     private DiseaseAdvisoryResponse buildError(String message) {

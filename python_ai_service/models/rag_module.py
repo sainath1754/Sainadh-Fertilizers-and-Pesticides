@@ -161,6 +161,36 @@ class RAGAdvisoryModule:
             "recommendation": recommendation,
         }
 
+    def answer_question(self, question: str, crop: str = "",
+                        disease: str = "") -> dict:
+        """
+        Conversational RAG Q&A for agricultural and plant-disease queries.
+        Returns:
+            {
+              "reply"         : str,
+              "sources"       : list[str],
+              "retrieved_docs": list[dict]
+            }
+        """
+        context_prefix = " ".join(part for part in (crop, disease) if part).strip()
+        search_query = f"{context_prefix} {question}".strip() if context_prefix else question
+
+        retrieved = self.retrieve(search_query)
+        reply = _compose_chat_reply(question, crop, disease, retrieved)
+
+        sources = list({
+            "ICAR/FAO Knowledge Base"
+            if d.get("source", "agronomic_knowledge.json") in ("built-in", "agronomic_knowledge.json")
+            else d.get("source", "ICAR/FAO Knowledge Base")
+            for d in retrieved
+        }) or ["ICAR/FAO Knowledge Base"]
+
+        return {
+            "reply"         : reply,
+            "sources"       : sources,
+            "retrieved_docs": retrieved,
+        }
+
 
 # ── Helpers ───────────────────────────────────────────────────
 
@@ -277,6 +307,65 @@ def _compose_template_recommendation(crop: str, disease: str,
     ]
 
     return "\n".join(sections)
+
+
+def _compose_chat_reply(question: str, crop: str, disease: str,
+                        docs: list[dict]) -> str:
+    """
+    Generate a conversational RAG reply using Gemini API grounded in retrieved
+    documents, falling back to a concise template response if offline/unconfigured.
+    """
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+
+    context = "\n\n".join(
+        f"[{i + 1}] {d['title']}\n{d['text']}"
+        for i, d in enumerate(docs)
+    ) if docs else "No documents retrieved."
+
+    if api_key:
+        system_instruction = (
+            "You are an agricultural plant pathology and fertilizer assistant for farmers. "
+            "Answer the user's question clearly and concisely using the retrieved agronomic "
+            "context when relevant. Do not invent chemical dosages not supported by the context."
+        )
+        diag_info = f"Current Leaf Diagnosis: {crop} - {disease}\n" if (crop or disease) else ""
+        prompt = (
+            f"{diag_info}"
+            f"Farmer Question: {question}\n\n"
+            f"Retrieved Agronomic Context:\n{context}\n\n"
+            "Provide a helpful, practical answer."
+        )
+        try:
+            from google import genai
+            from google.genai import types
+
+            client = genai.Client(api_key=api_key)
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                ),
+            )
+            text = (response.text or "").strip()
+            if text:
+                return text
+        except Exception as exc:
+            print(f"[RAG] Gemini chat call failed ({exc}) — falling back to template reply.")
+
+    if not docs:
+        return (
+            "No specific agronomic documents matched your query. "
+            "Upload a leaf photo for ViT-B/16 diagnosis or ask about a specific crop disease, "
+            "fertilizer (Urea, DAP, MOP), or fungicide."
+        )
+
+    lines = ["Based on our ICAR/FAO agronomic knowledge base:"]
+    for i, doc in enumerate(docs[:2], 1):
+        excerpt = doc["text"][:350].strip()
+        lines.append(f"\n• {doc['title']}: {excerpt}")
+    return "\n".join(lines)
 
 
 # ── Fallback built-in knowledge (used when no JSON docs found) ─

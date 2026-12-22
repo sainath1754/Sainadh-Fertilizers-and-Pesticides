@@ -65,6 +65,28 @@ public class ChatbotController {
         return ResponseEntity.ok(response);
     }
 
+    // Conversational RAG chat API invoked from the unified Chatbot interface
+    @PostMapping("/chatbot/api/chat")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> chat(
+            @RequestBody Map<String, String> requestBody) {
+
+        String message = requestBody.get("message");
+        if (message == null || message.isBlank()) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("status", "error", "message", "Message cannot be empty."));
+        }
+
+        String crop = requestBody.getOrDefault("crop", "");
+        String disease = requestBody.getOrDefault("disease", "");
+
+        Map<String, Object> result = pythonAIService.chat(message, crop, disease);
+        if ("error".equals(result.get("status"))) {
+            return ResponseEntity.status(503).body(result);
+        }
+        return ResponseEntity.ok(result);
+    }
+
     private DiseaseAdvisoryResponse buildError(String message) {
         DiseaseAdvisoryResponse err = new DiseaseAdvisoryResponse();
         err.setStatus("error");

@@ -7,6 +7,7 @@
 #   POST /api/predict        — ViT inference only
 #   POST /api/advise         — RAG advice only
 #   POST /api/end-to-end     — Full pipeline (image_base64 → disease + treatment)
+#   POST /chat, /api/chat    — Conversational RAG Q&A
 #
 # Usage:
 #   cd python_ai_service
@@ -226,6 +227,37 @@ def end_to_end():
             "top_predictions": top_predictions,
         })
 
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@app.route("/chat", methods=["POST"])
+@app.route("/api/chat", methods=["POST"])
+def chat():
+    """
+    Conversational RAG Q&A endpoint.
+    Accepts: { "message": "...", "crop": "...", "disease": "..." }
+             (also accepts "question" or "query" as aliases for "message")
+    Returns: { "status", "reply", "sources", "retrieved_docs" }
+    """
+    data = request.get_json(force=True, silent=True) or {}
+    message = (
+        data.get("message")
+        or data.get("question")
+        or data.get("query")
+        or ""
+    ).strip()
+
+    if not message:
+        return jsonify({"status": "error", "message": "Missing message"}), 400
+
+    crop = (data.get("crop") or "").strip()
+    disease = (data.get("disease") or "").strip()
+
+    try:
+        result = get_rag().answer_question(message, crop=crop, disease=disease)
+        return jsonify({"status": "success", **result})
     except Exception as e:
         import traceback; traceback.print_exc()
         return jsonify({"status": "error", "message": str(e)}), 500
