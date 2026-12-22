@@ -242,6 +242,7 @@ Browser (JS)             Spring Boot (8080)          Python Flask (5000)
 | **ML Runtime** | Python 3.10+ & Flask 3.0 | Dedicated microservice for AI model inference |
 | **Vision Model** | Vision Transformer (`ViT-B/16`) | 12-layer multi-head self-attention leaf disease classifier |
 | **Embeddings & Search** | Sentence-BERT (`all-MiniLM-L6-v2`), FAISS | Vector indexing and semantic retrieval of agronomic advice |
+| **LLM Generation** | Google Gemini API (`google-genai`, configurable via `.env`) | Grounded treatment synthesis from retrieved docs with template fallback |
 | **Build & Utilities** | Maven Wrapper (`mvnw`), Lombok 1.18.46 | Dependency management and boilerplate elimination |
 
 ---
@@ -299,7 +300,8 @@ fertilizers/
 ├── python_ai_service/                       # 🐍 Python ML Microservice (Port 5000)
 │   ├── app.py                               # Flask REST API (/api/end-to-end, /health)
 │   ├── config.py                            # ViT dimensions, paths, 38 class names
-│   ├── requirements.txt                     # PyTorch, Torchvision, FAISS, Sentence-BERT
+│   ├── .env.example                         # Example Gemini API key and model config
+│   ├── requirements.txt                     # PyTorch, Torchvision, FAISS, Sentence-BERT, google-genai
 │   ├── checkpoints/                         # Trained model weights (best_model.pth)
 │   ├── models/
 │   │   ├── __init__.py
@@ -413,8 +415,13 @@ fertilizers/
    ```bash
    pip install -r requirements.txt
    ```
-4. *(Optional)* Place your trained model checkpoint (`best_model.pth`) inside `python_ai_service/checkpoints/`.
-5. Launch the Flask AI microservice:
+4. *(Optional)* Configure Gemini API for RAG generation by copying `.env.example` to `.env` in `python_ai_service/`:
+   ```bash
+   cp .env.example .env
+   ```
+   Set `GEMINI_API_KEY` and `GEMINI_MODEL` (defaults to `gemini-2.5-flash`). If `GEMINI_API_KEY` is omitted or the API call fails, `rag_module.py` automatically falls back to the built-in template output.
+5. *(Optional)* Place your trained model checkpoint (`best_model.pth`) inside `python_ai_service/checkpoints/`.
+6. Launch the Flask AI microservice:
    ```bash
    python app.py
    ```

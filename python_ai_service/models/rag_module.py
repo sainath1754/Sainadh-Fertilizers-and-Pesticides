@@ -13,10 +13,14 @@ import os
 import json
 import pickle
 import numpy as np
+from dotenv import load_dotenv
 
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from config import SBERT_MODEL, FAISS_INDEX, KNOWLEDGE_DIR, TOP_K_DOCS
+
+load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"))
+load_dotenv()
 
 
 # ── Lazy imports (heavy libraries) ───────────────────────────
@@ -176,7 +180,65 @@ def _parse_label(label: str) -> tuple[str, str]:
 def _compose_recommendation(crop: str, disease: str,
                              docs: list[dict]) -> str:
     """
-    Compose a structured treatment recommendation from retrieved docs.
+    Generate a treatment recommendation using Gemini API grounded in the
+    FAISS-retrieved documents, falling back to the template output if no
+    API key is configured or the LLM call fails.
+    """
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+
+    if not api_key:
+        print("[RAG] GEMINI_API_KEY not set — falling back to template recommendation.")
+        return _compose_template_recommendation(crop, disease, docs)
+
+    context = "\n\n".join(
+        f"[{i + 1}] {d['title']}\n{d['text']}"
+        for i, d in enumerate(docs)
+    ) if docs else "No documents retrieved."
+
+    system_instruction = (
+        "You are an agricultural plant pathology assistant. "
+        "Answer ONLY using the provided FAISS-retrieved context documents. "
+        "Do not use outside knowledge or invent dosages, chemicals, or facts. "
+        "If the provided context is insufficient to answer or does not cover "
+        "the diagnosed crop and disease, explicitly state that the retrieved "
+        "context is insufficient."
+    )
+
+    prompt = (
+        f"Crop: {crop}\n"
+        f"Diagnosed Disease: {disease}\n\n"
+        f"Retrieved Context:\n{context}\n\n"
+        "Provide a clear, structured treatment and management recommendation "
+        "for the farmer based strictly on the retrieved context above."
+    )
+
+    try:
+        from google import genai
+        from google.genai import types
+
+        client = genai.Client(api_key=api_key)
+        response = client.models.generate_content(
+            model=model_name,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+            ),
+        )
+        text = (response.text or "").strip()
+        if text:
+            return text
+        print("[RAG] Empty response from Gemini API — falling back to template recommendation.")
+    except Exception as exc:
+        print(f"[RAG] Gemini API call failed ({exc}) — falling back to template recommendation.")
+
+    return _compose_template_recommendation(crop, disease, docs)
+
+
+def _compose_template_recommendation(crop: str, disease: str,
+                                     docs: list[dict]) -> str:
+    """
+    Fallback template-based treatment recommendation from retrieved docs.
     """
     if "healthy" in disease.lower():
         return (

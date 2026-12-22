@@ -46,4 +46,6 @@ python_ai_service/models/__pycache__/
 python_ai_service/utils/__pycache__/
 *.bin
 *.meta.pkl
+.env
+python_ai_service/.env
 
